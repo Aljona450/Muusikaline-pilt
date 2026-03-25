@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+    <meta charset="UTF-8">
+    <title>Muusikaline pilt</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body { font-family: 'Arial', sans-serif; background: #d43f8a; color: white; text-align: center; padding: 50px; }
+        .container { border: 2px solid #464141; padding: 30px; border-radius: 20px; background: #df89aa; max-width: 600px; margin: auto; }
+        img { max-width: 100%; height: auto; margin-top: 20px; border-radius: 10px; display: none; }
+        button { background: #4CAF50; color: white; border: none; padding: 15px 30px; cursor: pointer; border-radius: 8px; font-size: 18px; margin-top: 20px; }
+        button:disabled { background: #da1979; cursor: not-allowed; }
+        input { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🎵 Muusikaline pilt</h1>
+        <p>Laadi üles foto ja muuda see unikaalseks muusikaks!</p>
+        
+        <input type="file" id="upload" accept="image/*">
+        
+        <img id="preview" src="">
+        <canvas id="canvas" style="display:none;"></canvas>
+        
+        <br>
+        <button id="playBtn" disabled>Mängi muusikat</button>
+        <p id="status"></p>
+    </div>
+
+    <script>
+        const upload = document.getElementById('upload');
+        const preview = document.getElementById('preview');
+        const playBtn = document.getElementById('playBtn');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let avgColor = { r: 0, g: 0, b: 0 };
+
+        // 1. Funktsioon pildi laadimiseks ja kuvamiseks
+        upload.onchange = (e) => {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                preview.src = event.target.result;
+                preview.style.display = 'block';
+                preview.onload = () => analyzeImage();
+            };
+            reader.readAsDataURL(file);
+        };
+
+        // 2. Funktsioon pildi värvide analüüsimiseks
+        function analyzeImage() {
+            canvas.width = preview.width;
+            canvas.height = preview.height;
+            ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
+            
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let r = 0, g = 0, b = 0;
+
+            for (let i = 0; i < data.length; i += 4) {
+                r += data[i];
+                g += data[i+1];
+                b += data[i+2];
+            }
+
+            const pixelCount = data.length / 4;
+            avgColor = { r: r/pixelCount, g: g/pixelCount, b: b/pixelCount };
+            
+            playBtn.disabled = false;
+            document.getElementById('status').innerText = "Analüüs valmis! Vajuta mängi.";
+        }
+
+        // 3. Muusika genereerimine vastavalt värvidele
+        async function playMusic() {
+            await Tone.start(); // Brauseri heli aktiveerimine
+
+            // Süntesaator ja efektid
+            const synth = new Tone.Synth().toDestination();
+            const reverb = new Tone.Reverb(avgColor.b / 50).toDestination();
+            synth.connect(reverb);
+
+            // Punane värv (R) määrab noodi kõrguse
+            const notes = ["C4", "D4", "E4", "G4", "A4", "C5"];
+            const noteIdx = Math.floor((avgColor.r / 255) * notes.length);
+            const selectedNote = notes[noteIdx];
+
+            // Roheline värv (G) määrab tempo (BPM)
+            Tone.Transport.bpm.value = 60 + (avgColor.g / 2);
+
+            // Heli kordus
+            const loop = new Tone.Loop(time => {
+                synth.triggerAttackRelease(selectedNote, "8n", time);
+            }, "4n").start(0);
+
+            Tone.Transport.start();
+            document.getElementById('status').innerText = `Mängib: ${selectedNote} | BPM: ${Math.round(Tone.Transport.bpm.value)}`;
+            playBtn.disabled = true;
+        }
+
+        playBtn.onclick = playMusic;
+
+        /* LISA FUNKTSIOONID (Ideed):
+           1. Tehisintellekti objektide tuvastamine (TensorFlow.js)
+           2. Visualisaator, mis reageerib helile
+           3. Salvestamise nupp (MP3 eksport)
+           4. Mitme hääle lisamine (polüfoonia)
+           5. Efektide lisamine (Distortion, Delay)
+           6. Instagrami jagamise nupp
+           7. Reaalajas veebikaamera tugi
+           8. Pildi heleduse järgi helitugevuse muutmine
+           9. Erinevad instrumendid (klaver, trummid)
+           10. Muusika ajaloo salvestamine
+        */
+    </script>
+</body>
+</html>
